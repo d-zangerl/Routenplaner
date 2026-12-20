@@ -1,5 +1,5 @@
 // Netz zuerst, Cache nur als Rückfall (offline öffnen). API-Aufrufe werden nie gecacht.
-const C = 'msr-v1';
+const C = 'msr-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });

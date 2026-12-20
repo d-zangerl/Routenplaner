@@ -34,6 +34,8 @@
 
   <ol id="stops"></ol>
 
+  <div class="pref"><span id="prefLbl">Zu Fuß gehen</span><div id="walkPref" class="seg" role="group" aria-labelledby="prefLbl"></div></div>
+
   <details id="opts">
     <summary>Einstellungen</summary>
     <div class="grid">
@@ -47,7 +49,7 @@
       <label>Abfahrt
         <input id="depart" type="datetime-local">
       </label>
-      <label>Zu Fuß bevorzugen bis
+      <label>Immer gehen bis
         <span class="row"><input id="maxWalk" type="number" min="0" max="120" step="1" value="15"> min</span>
       </label>
       <label>Aufenthalt pro Stopp

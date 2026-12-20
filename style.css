@@ -40,6 +40,10 @@ summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-weig
 .row input{width:90px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .actions .primary{flex:1}
+.pref{margin:12px 0 4px}
+.pref>span{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+.pref .seg{margin:0;gap:6px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pref .seg button{padding:4px 6px;font-size:14px;min-height:40px}
 #status{min-height:1.5em;color:var(--mute);font-size:15px}
 #status.err{color:var(--accent)}
 #legs{list-style:none;margin:12px 0;padding:0}

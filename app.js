@@ -14,12 +14,19 @@ let stops = [];           // {id,name,lat,lon}
 let legModes = {};        // "idA>idB" -> auto|walk|transit
 let plan = null;          // berechnete Abschnitte
 let busy = false;
+// Wie stark Gehen bevorzugt wird: Gehen gewinnt, wenn Gehzeit <= Öffi-Zeit × f (oder unter der Schwelle „Immer gehen bis“)
+const PREFS = {normal: {f: 1, txt: 'Normal'}, more: {f: 1.5, txt: 'Mehr gehen'}, lots: {f: 2.5, txt: 'Viel gehen'}, only: {f: Infinity, txt: 'Nur zu Fuß'}};
+let walkPref = 'normal';
+let lastM = null; // Matrix-Cache (gleiche Punkte, gleiche 5 Minuten)
+const maxWalkSec = () => (+$('maxWalk').value || 0) * 60;
+const prefersWalk = (w, t) => isFinite(w) && (walkPref === 'only' || w <= maxWalkSec() || w <= t * PREFS[walkPref].f);
 const load = () => { try { const s = JSON.parse(localStorage.getItem('msr') || '{}');
   stops = s.stops || []; legModes = s.legModes || {};
   for (const k of ['endMode','maxWalk','dwell']) if (s[k] != null) $(k).value = s[k];
+  if (PREFS[s.walkPref]) walkPref = s.walkPref;
 } catch {} };
 const save = () => { try { localStorage.setItem('msr', JSON.stringify({stops, legModes,
-  endMode:$('endMode').value, maxWalk:$('maxWalk').value, dwell:$('dwell').value})); } catch {} };
+  endMode:$('endMode').value, maxWalk:$('maxWalk').value, dwell:$('dwell').value, walkPref})); } catch {} };
 
 // ---------- API ----------
 async function api(path, params) {
@@ -138,6 +145,14 @@ function renderStops() {
   stops.forEach((s, i) => L.marker([s.lat, s.lon], {icon: pin(i + 1, i === 0), title: s.name}).addTo(markers));
   $('go').disabled = stops.length < 2 || busy;
 }
+function renderPref() {
+  $('walkPref').innerHTML = Object.entries(PREFS).map(([k, p]) => `<button type="button" data-p="${k}" aria-pressed="${k === walkPref}">${p.txt}</button>`).join('');
+}
+$('walkPref').addEventListener('click', e => {
+  const b = e.target.closest('button[data-p]'); if (!b || busy) return;
+  walkPref = b.dataset.p; renderPref(); save();
+  if (plan) optimize();
+});
 $('stops').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.del != null) stops.splice(+b.dataset.del, 1);
@@ -167,12 +182,15 @@ async function matrix(time) {
   return {W, T};
 }
 
-function legCost(M, i, j, maxWalk) {
+// Kosten für die Reihenfolge: bei bevorzugtem Gehen zählen Fußwege „billiger“,
+// damit Reihenfolgen mit gut gehbaren Abschnitten gewinnen.
+function legCost(M, i, j) {
   const w = M.W[i][j], t = M.T[i][j];
   const mode = legModes[`${stops[i].id}>${stops[j].id}`] || 'auto';
   if (mode === 'walk') return w;
   if (mode === 'transit') return isFinite(t) ? t : w;
-  return w <= maxWalk ? w : Math.min(w, t);
+  if (walkPref === 'only') return w;
+  return prefersWalk(w, t) ? w / PREFS[walkPref].f : Math.min(w, t);
 }
 
 // Held-Karp (exakt) für bis zu 10 Punkte
@@ -208,9 +226,10 @@ async function optimize() {
   busy = true; $('go').disabled = true; $('result').hidden = true; lines.clearLayers();
   try {
     const t0 = departTime();
-    const M = await matrix(t0);
-    const maxWalk = (+$('maxWalk').value || 0) * 60;
-    const C = stops.map((_, i) => stops.map((_, j) => legCost(M, i, j, maxWalk)));
+    const mKey = stops.map(ll).join('|') + '@' + Math.round(t0 / 300000);
+    if (lastM?.key !== mKey) lastM = {key: mKey, M: await matrix(t0)};
+    const M = lastM.M;
+    const C = stops.map((_, i) => stops.map((_, j) => legCost(M, i, j)));
     const {order, cost} = bestOrder(C, $('endMode').value);
     if (!isFinite(cost)) {
       const bad = stops.find((s, i) => C[i].every((v, j) => j === i || !isFinite(v)));
@@ -228,7 +247,7 @@ async function optimize() {
 
 // Abschnitte zeitlich hintereinander mit echten Fahrplänen berechnen
 async function replan(note = '') {
-  const maxWalk = (+$('maxWalk').value || 0) * 60, dwell = (+$('dwell').value || 0) * 60000;
+  const dwell = (+$('dwell').value || 0) * 60000;
   const route = $('endMode').value === 'round' && stops.length > 1 ? [...stops, stops[0]] : stops;
   let t = departTime().getTime();
   const legs = [];
@@ -245,8 +264,8 @@ async function replan(note = '') {
       const want = legModes[key] || 'auto';
       let use = want;
       if (want === 'auto') {
-        const wEnd = walk ? t + walk.duration * 1000 : Infinity, tEnd = tr ? +new Date(tr.endTime) : Infinity;
-        use = walk && (walk.duration <= maxWalk || wEnd <= tEnd) ? 'walk' : tr ? 'transit' : 'walk';
+        const tDur = tr ? (new Date(tr.endTime) - t) / 1000 : Infinity;
+        use = walk && prefersWalk(walk.duration, tDur) ? 'walk' : tr ? 'transit' : 'walk';
       }
       const it = use === 'walk' ? walk : tr;
       if (!it) throw new Error(`Keine ${use === 'walk' ? 'Fußroute (max. 2 h)' : 'Öffi-Verbindung'} von „${a.name}“ nach „${b.name}“ gefunden.`);
@@ -305,7 +324,7 @@ $('legs').addEventListener('click', e => {
 });
 
 // ---------- Start ----------
-load(); renderStops();
+load(); renderPref(); renderStops();
 if (stops.length) map.fitBounds(stops.map(s => [s.lat, s.lon]), {padding: [40, 40], maxZoom: 15});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
