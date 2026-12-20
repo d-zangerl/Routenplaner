@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mehrstopp-Routenplaner</title>
+<meta name="description" content="Mehrere Ziele eingeben, beste Reihenfolge finden, pro Abschnitt zu Fuß oder mit Öffis.">
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Karte"></div>
+
+<main id="panel">
+  <header>
+    <h1>Mehrstopp-Route</h1>
+    <p class="hint">Ziele suchen oder auf die Karte tippen. Der erste Punkt ist der Start.</p>
+  </header>
+
+  <form id="search" autocomplete="off">
+    <label for="q" class="sr">Ort suchen</label>
+    <input id="q" type="search" placeholder="Adresse, Ort oder Haltestelle" enterkeyhint="search">
+    <button type="button" id="locate" title="Mein Standort" aria-label="Mein Standort">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <ul id="sugg" role="listbox" hidden></ul>
+  </form>
+
+  <ol id="stops"></ol>
+
+  <details id="opts">
+    <summary>Einstellungen</summary>
+    <div class="grid">
+      <label>Ende der Route
+        <select id="endMode">
+          <option value="open">Beliebig (beste Reihenfolge)</option>
+          <option value="last">Letzter Punkt ist fixes Ziel</option>
+          <option value="round">Zurück zum Start</option>
+        </select>
+      </label>
+      <label>Abfahrt
+        <input id="depart" type="datetime-local">
+      </label>
+      <label>Zu Fuß bevorzugen bis
+        <span class="row"><input id="maxWalk" type="number" min="0" max="120" step="1" value="15"> min</span>
+      </label>
+      <label>Aufenthalt pro Stopp
+        <span class="row"><input id="dwell" type="number" min="0" max="600" step="5" value="0"> min</span>
+      </label>
+    </div>
+  </details>
+
+  <div class="actions">
+    <button id="go" class="primary" type="button">Route optimieren</button>
+    <button id="clear" type="button">Alle löschen</button>
+  </div>
+  <p id="status" role="status"></p>
+
+  <section id="result" hidden>
+    <h2 id="sumTitle"></h2>
+    <p id="sumSub" class="hint"></p>
+    <ol id="legs"></ol>
+    <p><a id="gmAll" target="_blank" rel="noopener">Ganze Route in Google Maps (zu Fuß)</a></p>
+  </section>
+
+  <footer>
+    Daten: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a> (Fahrpläne, Fußwege, Suche) ·
+    Karte © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende ·
+    Prototyp, keine Gewähr.
+  </footer>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>
